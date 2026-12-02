@@ -6,6 +6,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram import Bot, Dispatcher, types
 from aiogram.client.session.aiohttp import AiohttpSession
 
+from src.app.backend_auth import backend_auth
 from src.app.settings import settings
 from src.app.api.routers.telegram_bot_routers import telegram_router
 
@@ -45,8 +46,7 @@ async def handle_order_callback(callback_query: types.CallbackQuery):
         status = "UNKNOWN"
         message = "Произошла ошибка при обработке статуса заказа"
 
-    url = f"v1/orders/{order_id}/status?status={status}"
-    response = await send_request_to_url(url)
+    response = await update_order_status(order_id, status)
 
     if response["success"]:
         await telegram_bot.send_message(callback_query.message.chat.id, message)
@@ -59,21 +59,17 @@ async def handle_order_callback(callback_query: types.CallbackQuery):
     )
 
 
-async def send_request_to_url(url, params=None):
-    """Отправка HTTP-запроса на внешний URL."""
+async def update_order_status(order_id: str, status: str) -> dict:
+    """PUT v1/orders/{id}/status с кукой авторизации бота."""
     try:
-        external_url = urljoin(external_api_url, url)
-        if params:
-            query_string = urlencode(params)
-            external_url = f"{external_url}?{query_string}"
-        async with aiohttp.ClientSession() as session:
-            async with session.put(external_url) as response:
-                if response.status == 200:
-                    return {"success": True, "message": "Request successful"}
-                else:
-                    return {
-                        "success": False,
-                        "message": f"Failed to send request. Status: {response.status}",
-                    }
+        code, _ = await backend_auth.update_order_status(order_id, status)
+        if code == 200:
+            return {"success": True, "message": "Request successful"}
+        return {
+            "success": False,
+            "message": f"Failed to send request. Status: {code}",
+        }
     except Exception as e:
+        logger.error("Ошибка смены статуса заказа %s: %s", order_id, e)
         return {"success": False, "message": f"Error sending request: {e}"}
+

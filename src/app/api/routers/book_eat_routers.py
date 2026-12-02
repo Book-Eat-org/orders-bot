@@ -2,10 +2,15 @@ import json
 
 import aiohttp
 from aiohttp_socks import ProxyConnector
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from src.app.api.utils.parse_utills import parse_order_message
-from src.app.api.models.bot_models import InputData
+from src.app.api.models.bot_models import (
+    AuthRequest,
+    EditChatRequest,
+    InputData,
+    SendChatRequest,
+)
 from src.app.settings import settings
 
 bot_token = settings.BOT
@@ -15,6 +20,21 @@ def telegram_session() -> aiohttp.ClientSession:
     return aiohttp.ClientSession(connector=ProxyConnector.from_url(settings.PROXY_URL))
 
 book_eat_router = APIRouter(prefix="/book-eat/api/v1", tags=["test API endpoints"])
+
+
+@book_eat_router.post("/auth/login")
+async def login(data: AuthRequest, response: Response):
+    """Мок v1/auth/login: отдаёт куку __Host-cookie-jwt."""
+    response.set_cookie(
+        "__Host-cookie-jwt",
+        f"mock-jwt-{data.username}",
+        max_age=24 * 60 * 60,
+        path="/",
+        secure=True,
+        httponly=True,
+    )
+    return {"status": "ok"}
+
 
 
 @book_eat_router.put("/orders/{order_id}/status")
